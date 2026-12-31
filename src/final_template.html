@@ -55,7 +55,7 @@ th,td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left}
 <p><b>CV 分數和 test 分數哪一個適合對外報告？</b><br>test 分數（附 95% CI）。CV 分數被用來挑選模型，會偏樂觀；test set 沒有參與挑選。限制是只有一次切分、事件數少，區間寬。</p>
 <p><b>缺值推估為什麼不能在切 train / test 之前做？</b><br>用全部資料估計推估值，test set 的資訊就進入訓練（data leakage），test 分數會偏樂觀。推估參數只能用訓練資料估計，再套用到 test。</p>
 <h3>限制與未驗證</h3>
-<ul><li>第 1、2 題的統計與清理判斷是在切分前用全部資料做的。</li><li>超出範圍門檻、140/90 與 126 mg/dL 切點未查文獻。</li><li>BPMeds 的填值是依定義檔推論，不是實測值。</li><li>基準模型沒有在 test set 評估；未評估校準度，未做外部驗證。</li></ul>
+<ul><li>可重現性：第 6 輪之後使用的 liblinear（L1）沒有設定亂數種子，重跑時 AUC 會有約 0.00001 量級的差異；表中列的是當時紀錄值，圖 7 的小灰點是事後重算值。</li><li>第 1、2 題的統計與清理判斷是在切分前用全部資料做的。</li><li>超出範圍門檻、140/90 與 126 mg/dL 切點未查文獻。</li><li>BPMeds 的填值是依定義檔推論，不是實測值。</li><li>基準模型沒有在 test set 評估；未評估校準度，未做外部驗證。</li></ul>
 </section>
 
 <div id="tip" role="tooltip"></div>
