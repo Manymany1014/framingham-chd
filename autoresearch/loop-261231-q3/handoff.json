@@ -1,0 +1,17 @@
+{
+    "results_tsv":  "autoresearch/loop-261231-q3/results.tsv",
+    "version":  "2.1.0",
+    "source":  "loop",
+    "timestamp":  "2026-12-31T10:19:33.8978751+08:00",
+    "findings":  [
+                     "最佳 CV AUC 0.738718（基準 0.736160），增幅小於 fold 間標準差"
+                 ],
+    "config":  {
+                   "scope":  "q3/model.py",
+                   "verify":  ".venv/Scripts/python.exe -I q3/evaluate.py",
+                   "metric":  "5-fold CV AUC",
+                   "direction":  "higher_is_better",
+                   "goal":  "提高 TenYearCHD 的 CV AUC"
+               },
+    "status":  "BOUNDED"
+}

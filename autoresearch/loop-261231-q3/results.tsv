@@ -1,0 +1,11 @@
+# metric_direction: higher_is_better
+iteration	timestamp	commit	metric	delta	guard	guard-metric	status	description
+0	2026-12-31T10:16:32+08:00	8f70fcf	0.736160	+0.000000	pass	-	baseline	基準：中位數插補 + 標準化 + logistic regression
+1	2026-12-31T10:16:44+08:00	1faeb76	0.736505	+0.000345	pass	-	keep	L2 正則化加強 (C=0.03)
+2	2026-12-31T10:16:57+08:00	99cc34f	0.737085	+0.000580	pass	-	keep	加入缺值指示欄位
+3	2026-12-31T10:17:11+08:00	ee29ef9	0.734903	-0.002182	pass	-	discard	連續變項改用 spline (4 節點)
+4	2026-12-31T10:17:30+08:00	c6425e2	0.726089	-0.010996	pass	-	discard	改用淺層 HistGradientBoosting
+5	2026-12-31T10:17:53+08:00	7f1c994	0.725697	-0.011388	pass	-	discard	改用 random forest (leaf 40)
+6	2026-12-31T10:18:06+08:00	df965da	0.737820	+0.000735	pass	-	keep	改用 L1 正則化 (C=0.05)
+7	2026-12-31T10:18:17+08:00	ba9010d	0.729067	-0.008753	pass	-	discard	加入兩兩交互作用 + L1 (C=0.02)
+8	2026-12-31T10:18:46+08:00	5797dcf	0.738718	+0.000898	pass	-	keep	L1 logistic 與 random forest soft voting (3:1)
