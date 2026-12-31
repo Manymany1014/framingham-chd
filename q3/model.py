@@ -8,4 +8,4 @@ from sklearn.preprocessing import StandardScaler
 def build_model():
     # 插補與標準化放在 pipeline 內，每個 fold 只用訓練部分估計
     return make_pipeline(SimpleImputer(strategy="median"), StandardScaler(),
-                         LogisticRegression(max_iter=5000))
+                         LogisticRegression(C=0.03, max_iter=5000))
