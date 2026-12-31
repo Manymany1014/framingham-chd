@@ -186,10 +186,10 @@ const T = D.test;
 /* 結束：roc */
 
 /* 各圖的程式位置、怎麼看、結論 */
-const gain = best.auc - base.auc, top = miss[0];
+const gain = best.auc - base.auc, topMiss = miss[0];
 const NOTES = {
   outcome: ["長條長度是人數。", `發生冠心病的只有 ${pct(q.chd1, q.n)}，類別不平衡，不能只看 accuracy。`],
-  missing: ["由多到少排列；括號是占全部筆數的比例。", `${top.col} 缺最多（${top.all} 筆）；含任一遺漏的列有 ${q.rowsMissing} 筆，不宜直接刪除。`],
+  missing: ["由多到少排列；括號是占全部筆數的比例。", `${topMiss.col} 缺最多（${topMiss.all} 筆）；含任一遺漏的列有 ${q.rowsMissing} 筆，不宜直接刪除。`],
   dist: ["用下拉選單換變項；縱軸是「該組內」的百分比，所以兩組人數不同也能比較形狀。滑鼠移上去看人數。", "例如 age 與 sysBP，發生組的分布偏向較高的數值。這是未調整的描述比較，不代表因果。"],
   issues: ["每條是一種檢查規則命中的筆數。", "多數是需要查核而非確定錯誤；筆數最多的是血壓偏高卻未標記高血壓。"],
   clean: ["每欄兩條：上為清理前、下為清理後。", `只改了 ${C.changes} 格（BPMeds 推定為 0）；完整列數由 ${C.completeBefore} 增為 ${C.completeAfter}。`],
