@@ -52,6 +52,9 @@ node src/check_clean.mjs 1
 # 第 4 題：最終報告（另存新版本）與核對
 .\.venv\Scripts\python.exe -I src\make_final_report.py
 node src/check_final.mjs outputs/最終報告_v1.html
+
+# 第 5 題：核對 GitHub 上的檔案與報告連結
+node src/check_online.mjs
 ```
 
 注意：

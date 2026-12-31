@@ -1,13 +1,15 @@
 // 在無頭 Edge 中逐一操作最終報告，核對數字與程式碼連結。
 // 執行方式（專案根目錄）：node src/check_final.mjs outputs/最終報告_v1.html
+// 也可以給 http(s) 網址，直接測試線上的報告
 import { spawn, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, basename } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const report = resolve(process.argv[2]), tag = basename(report, ".html");
-const html = readFileSync(report, "utf8");
+const online = /^https?:/.test(process.argv[2]);
+const report = online ? process.argv[2] : resolve(process.argv[2]), tag = online ? "線上報告" : basename(report, ".html");
+const html = online ? await (await fetch(report)).text() : readFileSync(report, "utf8");
 const D = JSON.parse(html.match(/<script type="application\/json" id="payload">([\s\S]*?)<\/script>/)[1]);
 let failed = 0;
 const check = (name, ok, detail = "") => { if (!ok) failed++; console.log(`${ok ? "通過" : "失敗"}｜${name}${detail ? "｜" + detail : ""}`); };
@@ -55,7 +57,7 @@ try {
 
   await send("Runtime.enable"); await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: 1100, height: 1000, deviceScaleFactor: 1, mobile: false });
-  await send("Page.navigate", { url: pathToFileURL(report).href });
+  await send("Page.navigate", { url: online ? report : pathToFileURL(report).href });
   await sleep(1500);
 
   const visible = () => js(`[...document.querySelectorAll("section")].filter(s=>!s.hidden).map(s=>s.id).join()`);
