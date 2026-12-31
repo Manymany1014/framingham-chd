@@ -1,0 +1,2 @@
+# 原始資料不做任何換行轉換，保持位元組完全一致
+data/framingham.csv -text

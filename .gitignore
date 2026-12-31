@@ -1,0 +1,19 @@
+# 機密設定：不可進版控
+.env
+.env.*
+!.env.example
+
+# Python 虛擬環境與快取
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# 作業系統與編輯器暫存檔
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+
+# Claude Code 個人本機設定
+.claude/settings.local.json
