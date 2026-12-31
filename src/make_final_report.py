@@ -119,7 +119,7 @@ figures = {
     "outcome": [code("src/make_report.py", "def summarize(", "return out", "統計各組人數"), draw("outcome")],
     "missing": [code("src/make_report.py", "summary = {g:", "rows_with_missing =", "計算各欄遺漏筆數"), draw("missing")],
     "dist": [code("src/make_report.py", "GROUPS = {", '"1": [r for r in data', "依 TenYearCHD 分組"), draw("dist")],
-    "issues": [code("src/make_report.py", "out_of_range = [", '["diabetes", "glucose"]),\n' if False else "# 可能的特殊代碼", "超出範圍與矛盾的判定"), draw("issues")],
+    "issues": [code("src/make_report.py", "out_of_range = [", "# 可能的特殊代碼", "超出範圍與矛盾的判定"), draw("issues")],
     "clean": [code("src/clean_data.py", "# 規則一", 'change(i, "BPMeds"', "清理規則 R1、R2"), code(M, "# 二、清理前後", '"flags": collections.Counter', "清理前後比較的計算"), draw("clean")],
     "flags": [code("src/clean_data.py", "flags = []", 'flag(i, "cigsPerDay"', "標記保留的可疑值"), draw("flags")],
     "rounds": [code("q3/evaluate.py", "train = pd.read_csv", "print(f\"{scores.mean()", "評分：5-fold CV AUC"), code("q3/run_iteration.py", "guard = run(", 'git("revert"', "每輪保留或放棄"), draw("rounds")],
