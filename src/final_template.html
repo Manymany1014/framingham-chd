@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Framingham 十年冠心病風險：最終報告</title>
+<style>
+:root{--bg:#fff;--fg:#0b0b0b;--muted:#5c5b57;--line:#e3e2de;--soft:#f5f5f2;--s0:#2a78d6;--s1:#eb6834;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#191919;--fg:#f2f2ef;--muted:#b4b3ad;--line:#383835;--soft:#242422;--s0:#3987e5;--s1:#d95926;color-scheme:dark}}
+body{margin:0 auto;max-width:980px;padding:24px 16px 80px;background:var(--bg);color:var(--fg);font:15px/1.65 system-ui,"Microsoft JhengHei",sans-serif}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:20px;margin:24px 0 8px}h3{font-size:16px;margin:0 0 6px}
+a{color:var(--s0);overflow-wrap:anywhere}.muted{color:var(--muted);font-size:13px}
+nav{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:0;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line)}
+button,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 12px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--fg);color:var(--bg)}
+figure{margin:20px 0;border:1px solid var(--line);border-radius:10px;padding:14px}
+figcaption dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:10px 0 0;font-size:14px}
+dt{font-weight:600}dd{margin:0;min-width:0}
+pre{background:var(--soft);padding:10px;border-radius:6px;overflow:auto;max-height:260px;font-size:12px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--muted);font-size:12px}svg text.val{fill:var(--fg)}
+.legend{display:flex;gap:16px;font-size:13px;flex-wrap:wrap}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left}
+#tip{position:fixed;pointer-events:none;background:var(--fg);color:var(--bg);border-radius:6px;padding:6px 10px;font-size:12px;display:none;white-space:pre}
+</style>
+</head>
+<body>
+<h1>用 Framingham 資料預測十年冠心病風險</h1>
+<p class="muted">__INFO__</p>
+<p id="headline"></p>
+<nav id="tabs" role="tablist"></nav>
+
+<section id="s1"><h2>一、資料檢視</h2><p id="t1"></p>
+<figure id="f-outcome"><h3>圖 1　結果變項人數</h3><div class="plot"></div></figure>
+<figure id="f-missing"><h3>圖 2　各欄遺漏筆數</h3><div class="plot"></div></figure>
+<figure id="f-dist"><h3>圖 3　各變項依 TenYearCHD 分組的分布</h3><label>變項 <select id="var"></select></label>
+<div class="legend"><span><i style="background:var(--s0)"></i>未發生</span><span><i style="background:var(--s1)"></i>發生</span></div><div class="plot"></div></figure>
+<figure id="f-issues"><h3>圖 4　超出範圍與欄位矛盾的筆數</h3><div class="plot"></div></figure>
+</section>
+
+<section id="s2"><h2>二、清理前後比較</h2><p id="t2"></p>
+<figure id="f-clean"><h3>圖 5　清理前後的遺漏筆數</h3><div class="legend"><span><i style="background:var(--s0)"></i>清理前</span><span><i style="background:var(--s1)"></i>清理後</span></div><div class="plot"></div></figure>
+<figure id="f-flags"><h3>圖 6　保留但標記的可疑值</h3><div class="plot"></div></figure>
+</section>
+
+<section id="s3"><h2>三、autoresearch 各輪結果</h2><p id="t3"></p>
+<figure id="f-rounds"><h3>圖 7　各輪 5-fold CV AUC</h3><div class="legend"><span>● 實心：保留或基準</span><span>○ 空心：放棄</span><span>小灰點：各 fold</span></div><div class="plot"></div></figure>
+<div class="scroll"><table id="roundTable"></table></div>
+</section>
+
+<section id="s4"><h2>四、最終模型的 test 結果</h2><p id="t4"></p>
+<figure id="f-compare"><h3>圖 8　CV 與 test 的 AUC</h3><div class="plot"></div></figure>
+<figure id="f-roc"><h3>圖 9　test set 的 ROC 曲線</h3><div class="plot"></div></figure>
+<h3>簡答</h3>
+<p><b>CV 分數和 test 分數哪一個適合對外報告？</b><br>test 分數（附 95% CI）。CV 分數被用來挑選模型，會偏樂觀；test set 沒有參與挑選。限制是只有一次切分、事件數少，區間寬。</p>
+<p><b>缺值推估為什麼不能在切 train / test 之前做？</b><br>用全部資料估計推估值，test set 的資訊就進入訓練（data leakage），test 分數會偏樂觀。推估參數只能用訓練資料估計，再套用到 test。</p>
+<h3>限制與未驗證</h3>
+<ul><li>第 1、2 題的統計與清理判斷是在切分前用全部資料做的。</li><li>超出範圍門檻、140/90 與 126 mg/dL 切點未查文獻。</li><li>BPMeds 的填值是依定義檔推論，不是實測值。</li><li>基準模型沒有在 test set 評估；未評估校準度，未做外部驗證。</li></ul>
+</section>
+
+<div id="tip" role="tooltip"></div>
+<script type="application/json" id="payload">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("payload").textContent);
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pct = (k, n) => (k / n * 100).toFixed(1) + "%";
+const plot = id => $(`#f-${id} .plot`);
+const svg = (h, body, label) => `<svg viewBox="0 0 900 ${h}" role="img" aria-label="${label}">${body}</svg>`;
+
+/* 橫向長條圖：rows = [{label, values:[...], text:[...]}] */
+function hbars(rows, left, label) {
+  const bar = 14, gap = 8, n = rows[0].values.length, max = Math.max(...rows.flatMap(r => r.values)) || 1;
+  let y = 4, s = "";
+  for (const r of rows) {
+    s += `<text x="${left - 8}" y="${y + n * bar / 2 + 4}" text-anchor="end">${esc(r.label)}</text>`;
+    r.values.forEach((v, g) => {
+      const w = v / max * (900 - left - 110);
+      s += `<g data-tip="${esc(r.label + "\n" + r.text[g])}"><rect x="${left}" y="${y}" width="${900 - left}" height="${bar}" fill="transparent"/><rect x="${left}" y="${y}" width="${w}" height="${bar - 2}" rx="3" fill="var(--s${g})"/><text class="val" x="${left + w + 6}" y="${y + 10}">${esc(r.text[g])}</text></g>`;
+      y += bar;
+    });
+    y += gap;
+  }
+  return svg(y, s, label);
+}
+
+/* 圖：outcome */
+const q = D.q1, neg = q.n - q.chd1;
+plot("outcome").innerHTML = hbars([
+  {label: "未發生（0）", values: [neg], text: [`${neg} 人（${pct(neg, q.n)}）`]},
+  {label: "發生（1）", values: [q.chd1], text: [`${q.chd1} 人（${pct(q.chd1, q.n)}）`]}], 110, "結果變項人數");
+/* 結束：outcome */
+
+/* 圖：missing */
+const miss = q.missing.filter(m => m.all).sort((a, b) => b.all - a.all);
+plot("missing").innerHTML = hbars(miss.map(m => ({label: m.col, values: [m.all], text: [`${m.all}（${pct(m.all, q.n)}）`]})), 110, "各欄遺漏筆數");
+/* 結束：missing */
+
+/* 圖：dist */
+const nums = Object.keys(q.meta).filter(c => q.meta[c].type === "num");
+$("#var").innerHTML = nums.map(c => `<option value="${c}">${c}（${q.meta[c].name}）</option>`).join("");
+$("#var").value = "age";
+function drawDist() {
+  const c = $("#var").value, w = q.meta[c].bin, a = q.values["0"][c], b = q.values["1"][c];
+  const lo = Math.floor(Math.min(...a, ...b) / w) * w, n = Math.floor((Math.max(...a, ...b) - lo) / w) + 1;
+  const bins = [a, b].map(set => { const k = Array(n).fill(0); set.forEach(x => k[Math.floor((x - lo) / w)]++); return k; });
+  const max = Math.max(...bins.flatMap((k, g) => k.map(v => v / [a, b][g].length * 100)));
+  const H = 260, base = H - 24, slot = 860 / n, bw = Math.max(1.5, slot / 2 - 2);
+  let s = "";
+  for (const f of [0, .5, 1]) { const y = base - f * (base - 14); s += `<line x1="36" x2="900" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="32" y="${y + 4}" text-anchor="end">${(max * f).toFixed(0)}%</text>`; }
+  for (let i = 0; i < n; i++) {
+    bins.forEach((k, g) => { const h = k[i] / [a, b][g].length * 100 / max * (base - 14);
+      s += `<rect x="${40 + slot * i + g * (bw + 1)}" y="${base - h}" width="${bw}" height="${h}" fill="var(--s${g})"/>`; });
+    if (i % Math.ceil(n / 14) === 0) s += `<text x="${40 + slot * (i + .5)}" y="${H - 6}" text-anchor="middle">${lo + i * w}</text>`;
+    s += `<rect x="${40 + slot * i}" y="10" width="${slot}" height="${base - 10}" fill="transparent" data-tip="${lo + i * w} ≤ ${c} &lt; ${lo + (i + 1) * w}\n未發生：${bins[0][i]} 人（${pct(bins[0][i], a.length)}）\n發生：${bins[1][i]} 人（${pct(bins[1][i], b.length)}）"/>`;
+  }
+  plot("dist").innerHTML = svg(H, s, c + " 分組分布");
+}
+$("#var").onchange = drawDist;
+drawDist();
+/* 結束：dist */
+
+/* 圖：issues */
+const issues = [...q.range, ...q.conflicts].filter(i => i.n).sort((a, b) => b.n - a.n);
+plot("issues").innerHTML = hbars(issues.map(i => ({label: i.title, values: [i.n], text: [`${i.n} 筆`]})), 330, "超出範圍與矛盾筆數");
+/* 結束：issues */
+
+/* 圖：clean */
+const C = D.cleaning;
+plot("clean").innerHTML = hbars(C.columns.map(c => ({label: c.col, values: [c.before, c.after], text: [`清理前 ${c.before}`, `清理後 ${c.after}`]})), 110, "清理前後遺漏筆數");
+/* 結束：clean */
+
+/* 圖：flags */
+plot("flags").innerHTML = hbars(C.flags.map(([k, n]) => ({label: k.replace("｜", "："), values: [n], text: [`${n} 筆`]})), 380, "保留的可疑值");
+/* 結束：flags */
+
+/* 圖：rounds */
+const R = D.rounds, base = R[0], best = R.filter(r => r.status !== "discard").at(-1);
+{
+  const vals = R.flatMap(r => r.folds), lo = Math.floor(Math.min(...vals) * 100) / 100, hi = Math.ceil(Math.max(...vals) * 100) / 100;
+  const H = 300, y = v => 10 + (hi - v) / (hi - lo) * (H - 44), x = i => 80 + i * 96;
+  let s = "";
+  for (let v = lo; v <= hi + 1e-9; v += .005) s += `<line x1="50" x2="900" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="46" y="${y(v) + 4}" text-anchor="end">${v.toFixed(3)}</text>`;
+  R.forEach((r, i) => {
+    const hollow = r.status === "discard";
+    r.folds.forEach(f => s += `<circle cx="${x(i) + 16}" cy="${y(f)}" r="3" fill="var(--muted)" opacity=".6"/>`);
+    s += `<circle cx="${x(i)}" cy="${y(r.auc)}" r="7" fill="${hollow ? "var(--bg)" : "var(--s0)"}" stroke="var(--s0)" stroke-width="2"/><text x="${x(i)}" y="${H - 8}" text-anchor="middle">第 ${r.it} 輪</text>`;
+    s += `<rect x="${x(i) - 40}" y="10" width="80" height="${H - 44}" fill="transparent" data-tip="${esc(`第 ${r.it} 輪：${r.desc}\nCV AUC ${r.auc.toFixed(4)}（標準差 ${r.sd.toFixed(4)}）\n${r.status}`)}"/>`;
+  });
+  plot("rounds").innerHTML = svg(H, s, "各輪 CV AUC（縱軸不從 0 開始）");
+}
+const zh = {baseline: "基準", keep: "保留", discard: "放棄"};
+$("#roundTable").innerHTML = "<tr><th>輪次</th><th>改了什麼</th><th>CV AUC</th><th>決定</th><th>當輪程式</th></tr>"
+  + R.map(r => `<tr><td>${r.it}</td><td>${esc(r.desc)}</td><td>${r.auc.toFixed(4)}</td><td>${zh[r.status]}</td><td><a href="${r.url}" target="_blank" rel="noopener">model.py（${r.commit}）</a></td></tr>`).join("");
+/* 結束：rounds */
+
+/* 圖：compare */
+const T = D.test;
+{
+  const x = v => 200 + (v - .6) / .2 * 660;
+  let s = "";
+  for (const v of [.6, .65, .7, .75, .8]) s += `<line x1="${x(v)}" x2="${x(v)}" y1="10" y2="100" stroke="var(--line)"/><text x="${x(v)}" y="118" text-anchor="middle">${v.toFixed(2)}</text>`;
+  s += `<text x="190" y="34" text-anchor="end">5-fold CV（訓練資料）</text><circle cx="${x(best.auc)}" cy="30" r="7" fill="var(--s0)" data-tip="CV AUC ${best.auc.toFixed(4)}\nfold 標準差 ${best.sd.toFixed(4)}"/><text class="val" x="${x(best.auc)}" y="18" text-anchor="middle">${best.auc.toFixed(3)}</text>`;
+  s += `<text x="190" y="79" text-anchor="end">test set（95% CI）</text><line x1="${x(T.ci95_low)}" x2="${x(T.ci95_high)}" y1="75" y2="75" stroke="var(--s1)" stroke-width="3"/><circle cx="${x(T.test_auc)}" cy="75" r="7" fill="var(--s1)" data-tip="test AUC ${T.test_auc.toFixed(4)}\n95% CI ${T.ci95_low.toFixed(4)}–${T.ci95_high.toFixed(4)}\nn=${T.n}，事件 ${T.events}"/><text class="val" x="${x(T.test_auc)}" y="63" text-anchor="middle">${T.test_auc.toFixed(3)}（${T.ci95_low.toFixed(3)}–${T.ci95_high.toFixed(3)}）</text>`;
+  plot("compare").innerHTML = svg(124, s, "CV 與 test AUC");
+}
+/* 結束：compare */
+
+/* 圖：roc */
+{
+  const S = 420, x = v => 250 + v * S, y = v => 10 + (1 - v) * S;
+  let s = "";
+  for (const v of [0, .25, .5, .75, 1]) s += `<line x1="${x(0)}" x2="${x(1)}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${x(0) - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text><text x="${x(v)}" y="${y(0) + 18}" text-anchor="middle">${v}</text>`;
+  s += `<line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" stroke="var(--muted)" stroke-dasharray="5 5"/><polyline points="${D.roc.map(p => x(p[0]) + "," + y(p[1])).join(" ")}" fill="none" stroke="var(--s0)" stroke-width="2"/>`;
+  s += `<text x="${x(.5)}" y="${y(0) + 36}" text-anchor="middle">偽陽性率（1 − 特異度）</text><text x="${x(0) - 40}" y="${y(.5)}" text-anchor="middle" transform="rotate(-90 ${x(0) - 40} ${y(.5)})">敏感度</text>`;
+  s += `<rect id="rochit" x="${x(0)}" y="${y(1)}" width="${S}" height="${S}" fill="transparent"/><circle id="rocdot" r="5" fill="var(--s1)" cx="-20" cy="-20"/>`;
+  plot("roc").innerHTML = svg(S + 56, s, "ROC 曲線");
+  $("#rochit").addEventListener("mousemove", e => {
+    const b = e.target.getBoundingClientRect(), fpr = (e.clientX - b.x) / b.width;
+    const p = D.roc.slice(1).reduce((a, c) => Math.abs(c[0] - fpr) < Math.abs(a[0] - fpr) ? c : a);
+    $("#rocdot").setAttribute("cx", x(p[0])); $("#rocdot").setAttribute("cy", y(p[1]));
+    e.target.dataset.tip = `預測機率門檻 ≥ ${p[2].toFixed(3)}\n敏感度 ${(p[1] * 100).toFixed(1)}%\n特異度 ${((1 - p[0]) * 100).toFixed(1)}%`;
+  });
+}
+/* 結束：roc */
+
+/* 各圖的程式位置、怎麼看、結論 */
+const gain = best.auc - base.auc, top = miss[0];
+const NOTES = {
+  outcome: ["長條長度是人數。", `發生冠心病的只有 ${pct(q.chd1, q.n)}，類別不平衡，不能只看 accuracy。`],
+  missing: ["由多到少排列；括號是占全部筆數的比例。", `${top.col} 缺最多（${top.all} 筆）；含任一遺漏的列有 ${q.rowsMissing} 筆，不宜直接刪除。`],
+  dist: ["用下拉選單換變項；縱軸是「該組內」的百分比，所以兩組人數不同也能比較形狀。滑鼠移上去看人數。", "例如 age 與 sysBP，發生組的分布偏向較高的數值。這是未調整的描述比較，不代表因果。"],
+  issues: ["每條是一種檢查規則命中的筆數。", "多數是需要查核而非確定錯誤；筆數最多的是血壓偏高卻未標記高血壓。"],
+  clean: ["每欄兩條：上為清理前、下為清理後。", `只改了 ${C.changes} 格（BPMeds 推定為 0）；完整列數由 ${C.completeBefore} 增為 ${C.completeAfter}。`],
+  flags: ["每條是一類保留原值、僅標記的紀錄。", "沒有病歷可查證，且數值在生理上可能發生，因此不改值、不刪列。"],
+  rounds: ["大圓點是平均 AUC，右側小灰點是 5 個 fold。縱軸不從 0 開始，差距看起來會被放大。", `最佳為第 ${best.it} 輪，比基準高 ${gain.toFixed(4)}，小於 fold 間標準差（${best.sd.toFixed(4)}），不能說明顯優於基準。`],
+  compare: ["橘線是 test AUC 的 95% 信賴區間。橫軸範圍 0.60–0.80。", `對外報告 test AUC ${T.test_auc.toFixed(3)}（95% CI ${T.ci95_low.toFixed(3)}–${T.ci95_high.toFixed(3)}），低於 CV 分數。`],
+  roc: ["曲線越靠左上越好，虛線等於隨機猜測。滑鼠左右移動可看不同門檻的敏感度與特異度。", "模型有中等的區辨能力。圖上的門檻只供了解取捨，沒有用來選定臨床切點。"],
+};
+for (const [id, [how, result]] of Object.entries(NOTES)) {
+  const list = D.figures[id].map(c => `<div>${esc(c.what)}：<a href="${c.url}" target="_blank" rel="noopener">${c.path} 第 ${c.a}–${c.b} 行</a><details><summary class="muted">在此檢視程式碼</summary><pre>${esc(c.snippet)}</pre></details></div>`).join("");
+  $(`#f-${id}`).insertAdjacentHTML("beforeend", `<figcaption><dl><dt>產生程式</dt><dd>${list}</dd><dt>怎麼看</dt><dd>${esc(how)}</dd><dt>結論</dt><dd>${esc(result)}</dd></dl></figcaption>`);
+}
+$("#headline").textContent = `結論：最終模型在 test set 的 AUC 為 ${T.test_auc.toFixed(3)}（95% CI ${T.ci95_low.toFixed(3)}–${T.ci95_high.toFixed(3)}）；autoresearch 8 輪後的 CV AUC（${best.auc.toFixed(4)}）與 logistic regression 基準（${base.auc.toFixed(4)}）相差很小。`;
+$("#t1").textContent = `${q.n} 筆、${q.ncol} 欄。結果變項 TenYearCHD：1 = 10 年內發生冠心病。`;
+$("#t2").textContent = `清理不刪列（${C.rows} 筆不變）、不做統計插補；插補留在模型 pipeline 內。原始檔未更動。`;
+$("#t3").textContent = "test set（20%）在切出後不參與任何一輪。評分程式定版不改，autoresearch 只改 model.py。";
+$("#t4").textContent = `test set ${T.n} 筆（事件 ${T.events}），只跑一次；CI 為 ${T.ci_method}。`;
+
+/* 章節切換與提示框 */
+const TABS = [["s1", "一、資料檢視"], ["s2", "二、清理前後"], ["s3", "三、各輪結果"], ["s4", "四、test 結果"], ["all", "全部"]];
+$("#tabs").innerHTML = TABS.map(([k, t]) => `<button type="button" role="tab" data-s="${k}">${t}</button>`).join("");
+function show(k) {
+  if (!TABS.some(t => t[0] === k)) k = "s1";
+  document.querySelectorAll("section").forEach(s => s.hidden = k !== "all" && s.id !== k);
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.s === k));
+}
+$("#tabs").onclick = e => { const b = e.target.closest("button"); if (b) { history.replaceState(null, "", "#" + b.dataset.s); show(b.dataset.s); } };
+addEventListener("hashchange", () => show(location.hash.slice(1)));
+show(location.hash.slice(1));
+document.addEventListener("mousemove", e => {
+  const t = $("#tip"), el = e.target.closest("[data-tip]");
+  if (!el) { t.style.display = "none"; return; }
+  t.textContent = el.dataset.tip; t.style.display = "block";
+  t.style.left = Math.max(4, Math.min(e.clientX + 12, innerWidth - t.offsetWidth - 8)) + "px";
+  t.style.top = Math.min(e.clientY + 12, innerHeight - t.offsetHeight - 8) + "px";
+});
+</script>
+</body>
+</html>
