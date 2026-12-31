@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Framingham 描述性統計與資料檢視</title>
+<style>
+:root{--bg:#fff;--fg:#0b0b0b;--muted:#5c5b57;--line:#e3e2de;--soft:#f5f5f2;--s0:#2a78d6;--s1:#eb6834;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#191919;--fg:#f2f2ef;--muted:#b4b3ad;--line:#383835;--soft:#242422;--s0:#3987e5;--s1:#d95926;color-scheme:dark}}
+body{margin:0 auto;max-width:1080px;padding:24px 16px 80px;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,"Microsoft JhengHei",sans-serif}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:19px;margin:36px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.muted{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.tiles{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+.tile{background:var(--soft);border-radius:8px;padding:10px 16px;min-width:150px}
+.tile b{display:block;font-size:24px;font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th button{all:unset;cursor:pointer;font-weight:600}th button:focus-visible{outline:2px solid var(--s0)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.controls button,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 12px;cursor:pointer}
+.controls button[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.legend{display:flex;gap:16px;font-size:13px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+svg{display:block;width:100%;height:auto}svg text{fill:var(--muted);font-size:12px}
+#tip{position:fixed;pointer-events:none;background:var(--fg);color:var(--bg);border-radius:6px;padding:6px 10px;font-size:12px;display:none;white-space:pre}
+details{border-bottom:1px solid var(--line);padding:6px 0}summary{cursor:pointer}
+details .scroll{max-height:260px;overflow:auto}
+</style>
+</head>
+<body>
+<h1>Framingham 描述性統計與資料檢視</h1>
+<p class="muted">__INFO__<br>SHA256：__SHA__<br>來源：__SOURCE__<br>編碼依據：FraminghamHeartStudy-description.pdf（pengdsci.github.io）</p>
+<div class="tiles" id="tiles"></div>
+
+<h2>主要發現</h2>
+<ol id="findings"></ol>
+
+<h2>各欄摘要統計</h2>
+<div class="controls" id="groupBtns" role="group" aria-label="分組"></div>
+<p class="muted">點表頭可排序。百分比的分母是該欄非遺漏筆數；SD 為樣本標準差。</p>
+<h3>連續變項</h3><div class="scroll"><table id="numTable"></table></div>
+<h3>類別變項</h3><div class="scroll"><table id="catTable"></table></div>
+
+<h2>依 TenYearCHD 分組的分布圖</h2>
+<div class="controls">
+  <label>變項 <select id="var"></select></label>
+  <button type="button" id="mPct" aria-pressed="true">組內百分比</button>
+  <button type="button" id="mCnt" aria-pressed="false">人數</button>
+</div>
+<div class="legend"><span><i style="background:var(--s0)"></i>未發生（0）</span><span><i style="background:var(--s1)"></i>發生（1）</span></div>
+<p class="muted" id="chartNote"></p>
+<div id="chart"></div>
+<details><summary>以表格檢視這張圖的數值</summary><div class="scroll"><table id="chartTable"></table></div></details>
+
+<h2>遺漏值</h2>
+<div class="scroll"><table id="missTable"></table></div>
+
+<h2>超出合理範圍（自訂篩檢門檻）</h2>
+<p class="muted">定義檔沒有提供合理範圍；以下門檻由本報告自訂，未經文獻查證。點一項可看原始紀錄（列號不含標題列）。</p>
+<div id="range"></div>
+
+<h2>欄位之間的矛盾</h2>
+<div id="conflicts"></div>
+
+<h2>特殊代碼與數值堆積檢查</h2>
+<div class="scroll"><table id="codeTable"></table></div>
+<p class="muted" id="zeroNote"></p>
+
+<div id="tip" role="tooltip"></div>
+<script type="application/json" id="payload">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("payload").textContent);
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = x => Number.isInteger(x) ? String(x) : x.toFixed(2);
+const pct = (k, n) => n ? (k / n * 100).toFixed(1) + "%" : "—";
+
+$("#tiles").innerHTML = [["筆數", D.n], ["欄位數", D.ncol], ["TenYearCHD = 1", D.chd1 + "（" + pct(D.chd1, D.n) + "）"],
+  ["含遺漏值的列", D.rowsMissing + "（" + pct(D.rowsMissing, D.n) + "）"], ["完全重複列", D.duplicates]]
+  .map(([k, v]) => `<div class="tile"><span class="muted">${k}</span><b>${v}</b></div>`).join("");
+$("#findings").innerHTML = D.findings.map(t => `<li>${esc(t)}</li>`).join("");
+
+/* 摘要統計：分組切換與排序 */
+let group = "all", sortKey = null, sortDir = 1;
+const groups = [["all", "全部"], ["0", "未發生 CHD"], ["1", "發生 CHD"]];
+$("#groupBtns").innerHTML = groups.map(([k, t]) => `<button type="button" data-g="${k}">${t}</button>`).join("");
+$("#groupBtns").onclick = e => { const b = e.target.closest("button"); if (b) { group = b.dataset.g; drawSummary(); } };
+const numHead = [["col","欄位"],["n","n"],["miss","遺漏"],["mean","平均"],["sd","SD"],["min","最小"],["q1","Q1"],["med","中位數"],["q3","Q3"],["max","最大"]];
+function drawSummary() {
+  document.querySelectorAll("#groupBtns button").forEach(b => b.setAttribute("aria-pressed", b.dataset.g === group));
+  const S = D.summary[group];
+  const list = D.cols.filter(c => D.meta[c].type === "num").map(c => ({col: c, ...S[c]}));
+  if (sortKey) list.sort((a, b) => (sortKey === "col" ? a.col.localeCompare(b.col) : a[sortKey] - b[sortKey]) * sortDir);
+  $("#numTable").innerHTML = "<tr>" + numHead.map(([k, t]) => `<th><button type="button" data-k="${k}">${t}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</button></th>`).join("") + "</tr>"
+    + list.map(r => "<tr>" + numHead.map(([k]) => k === "col" ? `<td title="${esc(D.meta[r.col].unit)}">${r.col}（${D.meta[r.col].name}）</td>` : `<td>${fmt(r[k])}</td>`).join("") + "</tr>").join("");
+  $("#catTable").innerHTML = "<tr><th>欄位</th><th>值</th><th>筆數</th><th>百分比</th><th>遺漏</th></tr>"
+    + D.cols.filter(c => D.meta[c].type === "cat").map(c => Object.entries(S[c].levels).map(([v, k]) =>
+      `<tr><td title="${esc(D.meta[c].unit)}">${c}（${D.meta[c].name}）</td><td>${v}</td><td>${k}</td><td>${pct(k, S[c].n)}</td><td>${S[c].miss}</td></tr>`).join("")).join("");
+}
+$("#numTable").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+  sortDir = sortKey === b.dataset.k ? -sortDir : 1; sortKey = b.dataset.k; drawSummary(); };
+
+/* 分組圖 */
+let mode = "pct";
+$("#var").innerHTML = D.cols.filter(c => c !== "TenYearCHD").map(c => `<option value="${c}">${c}（${D.meta[c].name}）</option>`).join("");
+$("#var").value = "age";
+function bins(col) {
+  const m = D.meta[col], a = D.values["0"][col], b = D.values["1"][col];
+  if (m.type === "cat") {
+    const lv = [...new Set([...a, ...b])].sort((x, y) => x - y);
+    return lv.map(v => ({label: String(v), range: col + " = " + v, k: [a, b].map(s => s.filter(x => x === v).length)}));
+  }
+  const all = [...a, ...b], w = m.bin, lo = Math.floor(Math.min(...all) / w) * w, n = Math.floor((Math.max(...all) - lo) / w) + 1;
+  const out = Array.from({length: n}, (_, i) => ({label: String(lo + i * w), range: `${lo + i * w} ≤ ${col} < ${lo + (i + 1) * w}`, k: [0, 0]}));
+  [a, b].forEach((s, g) => s.forEach(x => out[Math.floor((x - lo) / w)].k[g]++));
+  return out;
+}
+function drawChart() {
+  const col = $("#var").value, data = bins(col), tot = [D.values["0"][col].length, D.values["1"][col].length];
+  const val = (d, g) => mode === "pct" ? d.k[g] / tot[g] * 100 : d.k[g];
+  const W = 1000, H = 320, L = 50, B = 30, T = 10;
+  const raw = Math.max(...data.flatMap(d => [val(d, 0), val(d, 1)]));
+  const step = [1,2,5,10,20,25,50,100,200,500,1000,2000].find(s => s * 5 >= raw) || 2000;
+  const max = Math.ceil(raw / step) * step, y = v => T + (H - T - B) * (1 - v / max);
+  const slot = (W - L) / data.length, bw = Math.max(2, Math.min(28, (slot - 6) / 2));
+  let s = "";
+  for (let v = 0; v <= max; v += step) s += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}${mode === "pct" ? "%" : ""}</text>`;
+  const every = Math.ceil(data.length / 16);
+  data.forEach((d, i) => {
+    const cx = L + slot * (i + .5);
+    [0, 1].forEach(g => {
+      const x = cx + (g ? 1 : -bw - 1), top = y(val(d, g)), h = y(0) - top, r = Math.min(4, h, bw / 2);
+      if (h > 0) s += `<path fill="var(--s${g})" d="M${x} ${y(0)}V${top + r}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${y(0)}z"/>`;
+    });
+    if (i % every === 0) s += `<text x="${cx}" y="${H - 10}" text-anchor="middle">${d.label}</text>`;
+    s += `<rect class="hit" data-i="${i}" x="${L + slot * i}" y="${T}" width="${slot}" height="${H - T - B}" fill="transparent"/>`;
+  });
+  $("#chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${col} 依 TenYearCHD 分組">${s}</svg>`;
+  $("#chartNote").textContent = `單位／編碼：${D.meta[col].unit}。非遺漏筆數：未發生 ${tot[0]}、發生 ${tot[1]}。${D.meta[col].type === "num" ? "橫軸為各組下界。" : ""}`;
+  $("#chartTable").innerHTML = "<tr><th>區間</th><th>未發生人數</th><th>組內 %</th><th>發生人數</th><th>組內 %</th></tr>"
+    + data.map(d => `<tr><td>${d.range}</td><td>${d.k[0]}</td><td>${pct(d.k[0], tot[0])}</td><td>${d.k[1]}</td><td>${pct(d.k[1], tot[1])}</td></tr>`).join("");
+  $("#chart").onmousemove = e => {
+    const t = $("#tip"), hit = e.target.closest(".hit");
+    if (!hit) { t.style.display = "none"; return; }
+    const d = data[hit.dataset.i];
+    t.textContent = `${d.range}\n未發生：${d.k[0]} 人（${pct(d.k[0], tot[0])}）\n發生：${d.k[1]} 人（${pct(d.k[1], tot[1])}）`;
+    t.style.display = "block";
+    t.style.left = Math.min(e.clientX + 12, innerWidth - t.offsetWidth - 8) + "px";
+    t.style.top = (e.clientY + 12) + "px";
+  };
+  $("#chart").onmouseleave = () => $("#tip").style.display = "none";
+}
+$("#var").onchange = drawChart;
+for (const [id, m] of [["#mPct", "pct"], ["#mCnt", "cnt"]]) $(id).onclick = () => {
+  mode = m; $("#mPct").setAttribute("aria-pressed", m === "pct"); $("#mCnt").setAttribute("aria-pressed", m === "cnt"); drawChart(); };
+
+/* 遺漏值與問題清單 */
+$("#missTable").innerHTML = "<tr><th>欄位</th><th>遺漏筆數</th><th>占全部</th><th>未發生組遺漏率</th><th>發生組遺漏率</th></tr>"
+  + [...D.missing].sort((a, b) => b.all - a.all).map(m => `<tr><td>${m.col}</td><td>${m.all}</td><td>${pct(m.all, D.n)}</td><td>${pct(m["0"], D.n - D.chd1)}</td><td>${pct(m["1"], D.chd1)}</td></tr>`).join("");
+function issues(el, list) {
+  $(el).innerHTML = list.map(i => `<details><summary><b>${i.n}</b> 筆｜${esc(i.title)}${i.n ? `（其中發生 CHD ${i.chd} 筆）` : ""}</summary><p class="muted">${esc(i.note)}</p>`
+    + (i.n ? `<div class="scroll"><table><tr><th>列號</th>${i.cols.map(c => `<th>${c}</th>`).join("")}</tr>${i.rows.map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</table></div>` : "") + "</details>").join("");
+}
+issues("#range", D.range);
+issues("#conflicts", D.conflicts);
+$("#codeTable").innerHTML = "<tr><th>欄位</th><th>檢查值</th><th colspan=\"5\">檢查值前後的「數值：筆數」</th></tr>"
+  + D.codes.map(c => `<tr><td>${c.col}</td><td>${c.target}</td>${c.near.map(([v, k]) => `<td>${v}：${k}</td>`).join("")}</tr>`).join("");
+$("#zeroNote").textContent = "值為 0 的筆數：" + Object.entries(D.zeros).map(([c, k]) => `${c} ${k}`).join("、") + "。";
+
+drawSummary();
+drawChart();
+</script>
+</body>
+</html>
