@@ -1,0 +1,8 @@
+{
+  "test_auc": 0.6971245593039429,
+  "ci95_low": 0.64675986832816,
+  "ci95_high": 0.7438105575482606,
+  "n": 848,
+  "events": 129,
+  "ci_method": "percentile bootstrap，2000 次，seed 42"
+}
