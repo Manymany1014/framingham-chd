@@ -32,7 +32,7 @@
 ## 環境
 
 - 使用 Python，虛擬環境在 `.venv/`：`.\.venv\Scripts\python.exe`
-- 套件清單 `requirements.txt` 在確認套件可匯入後才建立（目前 `numpy` 的 DLL 被 Windows 應用程式控制原則封鎖）。
+- 套件清單 `requirements.txt`（Python 3.10；只列已確認可匯入的套件）。`statsmodels`、`matplotlib` 仍被 Smart App Control 封鎖。
 - 不可關閉或繞過系統安全設定。
 - 原始檔只用 CR 換行。
 - `.env` 與任何金鑰、密碼不可進版控。

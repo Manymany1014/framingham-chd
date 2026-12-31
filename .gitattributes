@@ -1,2 +1,4 @@
 # 原始資料不做任何換行轉換，保持位元組完全一致
 data/framingham.csv -text
+# 清理後的資料與明細保持位元組一致，SHA256 才能核對
+QC/*.csv -text
