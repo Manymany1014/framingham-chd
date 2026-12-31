@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一頁講義：從一份健康資料到預測模型</title>
+<style>
+/* 版面以 A4 直式一頁為準；列印時固定用淺色 */
+@page{size:A4;margin:12mm 14mm}
+:root{--fg:#0b0b0b;--muted:#5c5b57;--line:#d9d8d3;--soft:#f5f5f2;--s0:#2a78d6;--s1:#eb6834}
+body{margin:0 auto;max-width:182mm;padding:16px;color:var(--fg);background:#fff;font:10.5pt/1.5 system-ui,"Microsoft JhengHei",sans-serif}
+@media print{body{padding:0}}
+h1{font-size:17pt;line-height:1.3;margin:0}
+h2{font-size:12pt;margin:11px 0 4px}
+p{margin:3px 0}
+a{color:var(--s0)}
+.muted{color:var(--muted);font-size:9pt}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:9.5pt;line-height:1.42}
+th,td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
+th{background:var(--soft)}
+td:first-child{white-space:nowrap;font-weight:600}
+svg{display:block;width:100%;height:auto}
+svg text{font-size:12px;fill:var(--muted)}svg text.val{fill:var(--fg)}
+ol,ul{margin:3px 0;padding-left:20px}
+</style>
+</head>
+<body>
+<h1>從一份健康資料到預測模型：五個步驟，五個陷阱</h1>
+<p class="muted">生物資訊學教學講義｜案例：Framingham 心臟研究教學資料，4,240 人 × 16 欄，預測 10 年內是否發生冠心病（TenYearCHD）</p>
+
+<h2>分析怎麼一步一步做</h2>
+<div class="scroll"><table>
+<tr><th>步驟</th><th>這次怎麼做、得到什麼</th><th>容易踩的陷阱</th></tr>
+<tr><td>1 看資料</td><td>統計每欄的分布、遺漏與矛盾。發生冠心病的有 644 人（15.2%）；582 筆至少缺一欄，血糖缺最多（388 筆）。</td><td>只看準確率。全部猜「不會發生」就有 84.8% 正確，卻找不出任何病人，所以改看 AUC。</td></tr>
+<tr><td>2 清理</td><td>另存新檔，只改 31 格並逐格記錄。完整列數從 3,658 增為 3,687。</td><td>看到極端值就刪。收縮壓 295 很少見但可能是真的，沒有證據就保留並標記。</td></tr>
+<tr><td>3 切分</td><td>先鎖住 20%（848 人）當 test set，其餘 3,392 人用來訓練與比較模型。</td><td>切分前就用全體的中位數補缺值。test 的資訊會流進訓練，這叫資料洩漏（data leakage）。</td></tr>
+<tr><td>4 比較模型</td><td>以 logistic regression 為基準，用 5-fold 交叉驗證（CV）試了 8 種改法，保留 4 種。AUC 從 0.7362 變成 0.7387。</td><td>分數高一點就說有進步。增加的 0.0026 小於各 fold 之間的波動（約 0.004），不算明顯改善。</td></tr>
+<tr><td>5 最終測試</td><td>選定模型後，test set 只跑一次：AUC 0.697，95% CI 0.647–0.744。</td><td>看完 test 分數再回頭調模型。test set 一旦參與選擇，就不再是「沒看過的資料」。</td></tr>
+</table></div>
+
+<h2>最重要的一張圖：為什麼要報告 test 分數</h2>
+<svg viewBox="0 0 720 104" role="img" aria-label="CV AUC 0.739；test AUC 0.697，95% 信賴區間 0.647 到 0.744">
+<g stroke="#d9d8d3"><line x1="170" x2="170" y1="6" y2="84"/><line x1="300" x2="300" y1="6" y2="84"/><line x1="430" x2="430" y1="6" y2="84"/><line x1="560" x2="560" y1="6" y2="84"/><line x1="690" x2="690" y1="6" y2="84"/></g>
+<g text-anchor="middle"><text x="170" y="100">0.60</text><text x="300" y="100">0.65</text><text x="430" y="100">0.70</text><text x="560" y="100">0.75</text><text x="690" y="100">0.80</text></g>
+<text x="160" y="30" text-anchor="end">CV（挑模型時用）</text><circle cx="530.7" cy="26" r="6" fill="#2a78d6"/><text class="val" x="530.7" y="15" text-anchor="middle">0.739</text>
+<text x="160" y="70" text-anchor="end">test（只跑一次）</text><line x1="291.6" x2="543.9" y1="66" y2="66" stroke="#eb6834" stroke-width="3"/><circle cx="422.5" cy="66" r="6" fill="#eb6834"/><text class="val" x="422.5" y="54" text-anchor="middle">0.697（0.647–0.744）</text>
+</svg>
+<p><b>AUC 的意思：</b>隨機挑一位發生冠心病的人和一位沒發生的人，模型給前者較高風險的機率。0.5 等於亂猜，1 是完美。0.697 表示大約 10 次有 7 次排對順序。</p>
+<p><b>為什麼 CV 比較高：</b>我們試了很多版本，留下 CV 分數最好的，這個分數就容易偏樂觀。test set 沒有參與挑選，適合對外報告；它只有 129 位發生者，所以區間很寬。</p>
+
+<h2>為什麼這份講義不直接推到 main</h2>
+<ul>
+<li><b>main 是正式版本。</b>繳交的成果和公開網站都來自 main，推上去就會直接更新網站，沒有檢查的機會。</li>
+<li><b>分支加 PR 讓別人先看。</b>PR 會列出改了哪些內容，可以逐行留言；確認後才合併，不要的話關掉就好，main 不受影響。</li>
+<li><b>draft 表示還在請人看稿</b>，提醒大家先不要合併。</li>
+</ul>
+
+<h2>想一想</h2>
+<ol>
+<li>如果把 test set 跑了 20 次，挑最高的一次報告，會發生什麼事？</li>
+<li>有人每天抽菸但沒填支數，可以補 0 嗎？（這份資料缺支數的 29 人全都是吸菸者。）</li>
+</ol>
+<p class="muted">限制：清理判斷是在切分前用全部資料做的；沒有外部驗證；結果是預測關聯，不代表因果，不能用於個人診斷。<br>互動報告：<a href="https://manymany1014.github.io/framingham-chd/">manymany1014.github.io/framingham-chd</a>｜程式與紀錄：<a href="https://github.com/Manymany1014/framingham-chd">github.com/Manymany1014/framingham-chd</a></p>
+</body>
+</html>
